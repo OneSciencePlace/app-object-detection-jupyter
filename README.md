@@ -200,7 +200,7 @@ the container every other job directory of the account.
 
 | What | Version | Where |
 |---|---|---|
-| Base image | `app-jupyter:4.6.3-osp2` (Python 3.14, JupyterLab 4.6.3, the kit's session files) | `Dockerfile` |
+| Base image | `app-jupyter:4.6.3-osp3` (Python 3.14, JupyterLab 4.6.3, the kit's session files) | `Dockerfile` |
 | ipywidgets | `8.1.9` | `requirements.txt` |
 | Ultralytics | `8.4.131` | `requirements.txt` |
 | torch / torchvision | `2.13.0+cpu` / `0.28.0+cpu`, CPU-only | `requirements.txt` |
