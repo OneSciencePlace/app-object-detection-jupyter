@@ -287,3 +287,19 @@ Set `OSP_APP_USER` to change the name option 1 uses.
 `apptainer build` from a local archive needs no root and no fakeroot. Test the
 `.sif` and not just the image: read-only-filesystem bugs never show up under
 `docker run`.
+
+## Testing before a release
+
+No tests of its own (app-jupyter's `test/run.sh` covers what it inherits).
+Part B, from an `osp-ops` checkout, on the build from `main` (`latest`) and
+again on the release; no `--kernel-code`, as Ultralytics and torch start no servers. Expect
+one WARN, "the kernel offers no debugger", on app-jupyter `4.6.3-osp4` and
+later (plan D-13):
+
+```bash
+bash tools/validate.sh app --kind web \
+  --image ghcr.io/onescienceplace/app-object-detection-jupyter-sif:<tag> \
+  --by "<your name>"
+```
+
+The order, and what every repository runs: `osp-ops` `runbooks/validate-system.md`, "What to run, per repository".
