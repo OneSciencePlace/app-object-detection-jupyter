@@ -167,9 +167,12 @@ README has the reasoning:
   `$OSP_APP_SOCK_DIR/jupyter/…`: the runtime directory holds the kernel
   connection files and sockets. The notebook-signing key is therefore
   regenerated every session, so notebook *trust* does not persist.
-- **No debugger**: the image removes `debugpy`, whose debug server would keep
-  listening on the node's loopback, unauthenticated, after the debugger is
-  turned off.
+- **The debugger, with a caution**: `debugpy` is kept (from app-jupyter
+  `4.6.3-osp4`). Turning the debugger on starts a debug server on the node's
+  loopback, with no login, that keeps listening until the kernel restarts:
+  while it does, any process on the node can attach to that kernel. It
+  exposes only the session whose user turned it on; leave it off for work
+  you would not want read.
 - One loopback listener remains, each kernel's pipe for output from forked
   subprocesses; it acts only on messages carrying a random per-kernel key.
 - `--ServerApp.trust_xheaders` and `--ServerApp.allow_remote_access` make it
@@ -185,8 +188,9 @@ batch app; at run time each moves to a per-session directory under `$TMPDIR`
 **Built by `app-jupyter`'s tools.** `install.sh` installed `apt.txt` and
 `requirements.txt` with JupyterLab, Jupyter Server and the kernel held at
 `app-jupyter`'s versions, and added the two hooks; `finish-build.sh`, the last
-`RUN` line, removed `debugpy`, checked the image and stripped setuid and setgid
-bits. Nothing in this image starts a server from a notebook unless the user's
+`RUN` line, stripped setuid and setgid bits and checked the image, writing a
+`WARNING` for anything amiss (the debugger's is always there) without stopping
+the build. Nothing in this image starts a server from a notebook unless the user's
 code does (`torch.distributed`, for instance): the residual risk app-jupyter's
 `osp/session.d/README.md` describes.
 
@@ -200,7 +204,7 @@ the container every other job directory of the account.
 
 | What | Version | Where |
 |---|---|---|
-| Base image | `app-jupyter:4.6.3-osp3` (Python 3.14, JupyterLab 4.6.3, the kit's session files) | `Dockerfile` |
+| Base image | `app-jupyter:4.6.3-osp4` (Python 3.14, JupyterLab 4.6.3, the kit's session files) | `Dockerfile` |
 | ipywidgets | `8.1.9` | `requirements.txt` |
 | Ultralytics | `8.4.131` | `requirements.txt` |
 | torch / torchvision | `2.13.0+cpu` / `0.28.0+cpu`, CPU-only | `requirements.txt` |

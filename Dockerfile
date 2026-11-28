@@ -7,7 +7,7 @@
 #
 # The base, pinned by tag and the OCI image's digest (the image's, not the
 # .sif's). A fix in app-jupyter reaches this image when this line is bumped.
-FROM ghcr.io/onescienceplace/app-jupyter:4.6.3-osp3@sha256:d38fa80f090ef7edb1cc9fe6d20d7101bd35976b110e55cfcaf8e95561972491
+FROM ghcr.io/onescienceplace/app-jupyter:4.6.3-osp4@sha256:fe97870ab2827ed4696329c7612dbb06d0ddcd547820dba30c8b3911501eeefe
 
 # Ultralytics' settings directory: the image's fallback, which
 # session.d/60-ultralytics.sh moves to a per-session directory at run time.
@@ -43,7 +43,8 @@ RUN cd /app \
     && useradd --create-home --uid "${OSP_UID}" --shell /bin/bash ospuser \
     && chmod 1777 /home/ospuser
 
-# Last RUN line: debugpy out, the Jupyter pins, the hooks, setuid stripped.
+# Last RUN line: setuid stripped, then warnings for anything amiss (debugpy, the
+# Jupyter pins, the hooks); it never stops the build.
 RUN /app/osp/finish-build.sh
 
 # After finish-build.sh only lines that run nothing. Under a plain `docker run`
