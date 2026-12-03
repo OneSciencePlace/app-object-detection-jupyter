@@ -1,309 +1,126 @@
 # app-object-detection-jupyter
 
-The interactive sibling of
-[`app-object-detection`](https://github.com/OneSciencePlace/app-object-detection).
-Same model, same outputs, same pipeline — but you drive it from a notebook
-instead of a command line.
+An object detection tutorial in JupyterLab. A notebook walks through finding
+objects in a photograph, step by step, with a slider that reruns the detection
+at a new confidence threshold so you can see what it keeps and drops. It uses
+the same model, and writes the same results, as the batch app
+[app-object-detection](https://github.com/OneSciencePlace/app-object-detection):
+find a threshold here, then use it for a whole dataset there.
 
-```
-app-object-detection            app-object-detection-jupyter
-run.py --image photo.jpg  ─────▶  object_detection_tutorial.ipynb
-      one shot, batch                cell by cell, with a slider
-              │                                │
-              └────── yolo11n.pt, <stem>_detected.jpg, detections.json ──────┘
-```
+This repository builds the image
+`ghcr.io/onescienceplace/app-object-detection-jupyter` and its Apptainer copy,
+`ghcr.io/onescienceplace/app-object-detection-jupyter-sif`. It is built on
+[app-jupyter](https://github.com/OneSciencePlace/app-jupyter), OSP's
+JupyterLab base image.
 
-It is built `FROM` the `app-jupyter` image, the way app-jupyter's README
-describes ("Build your own Jupyter image on this one"): JupyterLab behind the
-token gate, like every interactive app, with this repository adding only
-packages, two session hooks, the tutorial and the model. The gate is the
-session's one TCP listener and checks its token; JupyterLab listens on a Unix
-socket in the session's private directory.
+## Try it
 
-```
-browser ──https──▶ Satellite proxy ──ssh tunnel──▶ $OSP_APP_BIND:$OSP_APP_PORT   nginx gate
-                                                    (127.0.0.1 by default)       │ cookie / 403
-                                                                                 ▼
-                                                  $OSP_APP_SOCK_DIR/app.sock     jupyter lab
-```
-
-## Contents
-
-| File | Purpose |
-|---|---|
-| `Dockerfile` | `FROM app-jupyter`, pinned by tag and digest; `install.sh`, this app's build steps (weights baked at `/app/yolo11n.pt`, the tutorial at `/app/notebooks/`, user `ospuser` with home `/home/ospuser`), `finish-build.sh` last. |
-| `requirements.txt` | Pinned Python packages, `app-object-detection`'s: CPU-only torch from PyTorch's index, ipywidgets, Ultralytics. JupyterLab comes from `app-jupyter`, held at its versions. |
-| `apt.txt` | System libraries opencv needs (`libgl1`, `libglib2.0-0`). |
-| `session.d/60-ultralytics.sh` | Session hook: Ultralytics' settings directory per session. |
-| `session.d/70-tutorial.sh` | Session hook: copies the tutorial into the working directory and opens JupyterLab on it. |
-| `notebooks/object_detection_tutorial.ipynb` | The tutorial. Read-only master copy, baked in at `/app/notebooks/`. |
-| (from `app-jupyter`) | The entrypoint, the session files (gate, supervisor), the build tools (`/app/osp/install.sh`, `finish-build.sh`) and the Dask and Ray hooks, which do nothing here. |
-| `.github/workflows/build-and-push.yml` | Build + push both artifacts. App-agnostic — copy as-is. |
-
-## Run it
-
-The token is never put on a command line: `ps` shows command lines to every
-user on a node. Pass it through the environment.
+You need Docker. In a terminal, from a folder with a JPEG photo or two in it:
 
 ```bash
-export OSP_APP_TOKEN=$(openssl rand -hex 32)
-
-# Docker (local). -e OSP_APP_TOKEN with no "=value" copies it from your
-# environment. OSP_APP_BIND=0.0.0.0 because `-p` cannot reach a container's
-# loopback; the host side is still published on 127.0.0.1 only.
 docker run --rm --user "$(id -u):$(id -g)" \
-  -p 127.0.0.1:8888:8888 -v "$PWD:/home/ospuser" \
-  -e OSP_APP_PORT=8888 -e OSP_APP_BIND=0.0.0.0 -e OSP_APP_TOKEN \
+  -p 127.0.0.1:8888:8888 -e OSP_APP_BIND=0.0.0.0 \
+  -v "$PWD:/home/ospuser" \
   ghcr.io/onescienceplace/app-object-detection-jupyter:latest
-
-# Apptainer, under the OSP interactive run profile.
-# APPTAINERENV_<NAME> reaches the container as <NAME>, even with --cleanenv
-# (SingularityCE: SINGULARITYENV_<NAME>).
-apptainer pull oras://ghcr.io/onescienceplace/app-object-detection-jupyter-sif:latest   # production pins <version>@sha256:<digest>
-mkdir -p tmp
-export APPTAINERENV_OSP_APP_TOKEN="$OSP_APP_TOKEN"
-apptainer run \
-  --contain --pid --ipc --cleanenv --no-mount bind-paths,cwd \
-  --pwd "$PWD" --bind "$PWD:$PWD" \
-  --env OSP_APP_PORT=8888 --env TMPDIR="$PWD/tmp" \
-  app-object-detection-jupyter-sif_latest.sif
 ```
 
-Then open `http://127.0.0.1:8888/?token=<the token>` (add an
-`ssh -L 8888:127.0.0.1:8888 <host>` forward first if it runs elsewhere).
-Through the portal the link is
-`https://<session-label>.<sat-id>.sat.<domain>/?token=<token>`, handed out by
-the launcher once the gate's `/healthz` answers. JupyterLab opens on the
-tutorial notebook directly.
+Among the first lines it prints is one like this:
 
-The container prints its port on startup, and the entry path without the
-token when the launcher supplied it. Put a JPEG in the working directory (or upload
-one from inside the notebook) and run the cells.
+```
+[session] entry path: /?token=3f9c…
+```
 
-| Variable | Default | Meaning |
+Open `http://localhost:8888` followed by that path, for example
+`http://localhost:8888/?token=3f9c…`. Use `localhost`, not your computer's
+address. JupyterLab opens on the tutorial notebook.
+
+The token in that link is a password for this one session. The container made
+it up because you did not give it one; anyone with the link can use the
+session, so don't share it. A line saying `whoami will fail (harmless)` is just
+that; [docs/local-testing.md](docs/local-testing.md#why---user) explains it.
+
+To stop, use **File > Shut Down** in JupyterLab, or press Ctrl+C in the
+terminal. The image is built for Intel and AMD processors; on a Mac with Apple
+Silicon a session does not start.
+
+## Using the tutorial
+
+- **Work down from the first cell.** Use one of your own photos, or upload one
+  from inside JupyterLab.
+- **The notebook is yours to edit.** It is copied into the folder you started
+  from, and never copied over an existing one: start a new session and your
+  edits are still there.
+- **Results land in the working directory:** `<photo>_detected.jpg`, with
+  boxes drawn on it, and `detections.json`, the same files the batch app
+  writes.
+- **Nothing is downloaded.** The model is built into the image, so the
+  tutorial works on machines with no internet access.
+- **Closing the tab does not end the session.** **File > Shut Down** does.
+
+Everything else about the session (your own packages with `osp-venv`, the
+debugger caution, outputs that need a re-run in a new session) is as in
+[app-jupyter's README](https://github.com/OneSciencePlace/app-jupyter#using-jupyterlab-here).
+
+## On OSP
+
+On OSP you start the app from the portal, which runs the container on a
+cluster or cloud machine and gives you a private `https://` link. The tutorial
+is copied into the job's directory and opens there. Upload your photos from
+inside JupyterLab.
+
+To set the app up in a portal yourself, follow
+[docs/osp-app-setup.md](docs/osp-app-setup.md). How OSP runs the image is in
+[docs/osp-portal.md](docs/osp-portal.md).
+
+## Settings
+
+Set these with `-e NAME=value` (Docker) or `--env NAME=value` (Apptainer). On
+OSP, put them in the app form's **Parameters** -> **Environment variables**
+box, as `NAME=value` ([docs/osp-app-setup.md](docs/osp-app-setup.md)).
+
+| Variable | Default | What it does |
 |---|---|---|
-| `OSP_APP_PORT` | `8888` | the one TCP port, served by the gate |
-| `OSP_APP_BIND` | `127.0.0.1` | the address it binds; `0.0.0.0` only inside a Docker job's own network, or for local `docker run -p` |
-| `OSP_APP_TOKEN` | generated | per-session secret, checked by the gate |
-| `OSP_APP_TOKEN_NAME` | `token` | the query parameter (and cookie) it arrives in |
-| `APP_MODEL` | `/app/yolo11n.pt` | the baked-in weights; same variable `run.py` reads |
-| `OSP_NOTEBOOK` | `object_detection_tutorial.ipynb` | the notebook JupyterLab opens on (`session.d/70-tutorial.sh`) |
-| `OSP_SEED_NOTEBOOKS` | `1` | set `0` to copy no notebooks (`session.d/70-tutorial.sh`) |
+| `OSP_NOTEBOOK` | `object_detection_tutorial.ipynb` | the notebook JupyterLab opens on |
+| `OSP_SEED_NOTEBOOKS` | `1` | `0` copies no notebook into your folder |
+| `APP_MODEL` | `/app/yolo11n.pt` | the model weights; the batch app reads the same variable |
 
-## `ospuser`, and where the notebook lives
+The full list is in [docs/how-it-works.md](docs/how-it-works.md#variables).
 
-The image declares `USER ospuser` with home `/home/ospuser`, and that home is
-the `WORKDIR`. So a plain `docker run` lands the session in a real user's home
-directory with a real `/etc/passwd` entry — `whoami` works, `ls -l` shows names,
-and nothing runs as root.
+## How it is built
 
-Under Apptainer none of that applies: the container is always the invoking user
-and the image's `WORKDIR` is ignored in favor of the directory you ran from (the job
-directory, under the run profile, where `$HOME` is also a private, empty
-directory for the session).
-Both cases end up in the same place conceptually — **the session's working
-directory** — which is also where `run.py` reads and writes. That symmetry is
-the point: a path that works in the notebook works in the batch app.
+The `Dockerfile` follows app-jupyter's
+["Build your own Jupyter image on this one"](https://github.com/OneSciencePlace/app-jupyter#build-your-own-jupyter-image-on-this-one):
+`FROM app-jupyter`, then `install.sh` for the packages, then this app's own
+build steps (the model weights, the tutorial, a user `ospuser`), then
+`finish-build.sh` last. Two session hooks in `session.d/` give each session
+its own Ultralytics settings folder and copy in the tutorial. It is an example
+of an image with build steps of its own.
 
-`/home/ospuser` is mode `1777`, not `0755`, because the runtime uid is whatever
-the caller happens to be (`docker run --user`, or any user at all under
-Apptainer) and the tutorial hook has to be able to copy the notebook into it.
+To make a tutorial app of your own from this one (your notebook, your
+packages, your data or model): [docs/build-your-own.md](docs/build-your-own.md).
 
-### Why the notebook is copied instead of just opened
+## More documentation
 
-The master copy is baked in at `/app/notebooks/`, read-only, exactly like the
-model weights. It cannot be the file you open:
-
-- `/app` lives inside the `.sif`, which is mounted **read-only**. The first
-  Ctrl-S would fail.
-- A bind mount over the home directory would hide anything baked there anyway.
-
-So the session hook `session.d/70-tutorial.sh` copies it into the working
-directory at every session start, before JupyterLab starts, and points
-JupyterLab at it (`LabApp.default_url`, in a config file in the session's
-private config directory). It **never overwrites an existing file** — start a
-new session and your edits survive.
-If the working directory is not writable it says so on stderr and leaves the
-read-only master where you can still open it.
-
-Anything you write lands next to the notebook. Under Docker that survives the
-container only if you bind-mounted the directory; under Apptainer it is the job
-directory already.
-
-## Consistency with the batch app
-
-The notebook is a re-expression of `run.py`, not a reimplementation. Deliberately
-identical:
-
-| | both |
+| Document | For |
 |---|---|
-| Weights | `yolo11n.pt`, baked in at build time, resolved through `APP_MODEL` |
-| Input | a path relative to the current working directory |
-| Annotated image | `<stem>_detected.jpg`, from `result.plot()`, written with `cv2.imwrite` |
-| Structured output | `detections.json` — `{image, count, detections[{class, confidence, bbox_xyxy}]}` |
-| Rounding | confidence to 4 dp, bbox to 1 dp |
-| Default threshold | `0.25` |
+| [docs/build-your-own.md](docs/build-your-own.md) | making your own app from this one: your program, your packages, the command it runs |
+| [docs/local-testing.md](docs/local-testing.md) | building the image and running it on your own computer, with Docker or Apptainer |
+| [docs/osp-app-setup.md](docs/osp-app-setup.md) | setting the app up in an OSP portal, step by step |
+| [docs/osp-portal.md](docs/osp-portal.md) | how OSP runs the image: the run options, the token, versions |
+| [docs/osp-staff.md](docs/osp-staff.md) | for OSP staff: testing and validation before a release |
+| [docs/how-it-works.md](docs/how-it-works.md) | the design: where the notebook lives and why it is copied, how it matches the batch app, the pinned versions |
+| [OVERVIEW.md](OVERVIEW.md) | the short description shown to users |
+| [app-jupyter](https://github.com/OneSciencePlace/app-jupyter) | the base image: the gate, kernels, the session directory, the build tools |
 
-Anything downstream that consumes the batch app's output consumes the
-notebook's without knowing which produced it. The intended workflow is to find
-a confidence threshold interactively here, then pass it to the batch app as
-`--conf` for the whole dataset.
+## Files
 
-What the notebook adds is the part a one-shot entrypoint cannot show: a slider
-that reruns `model.predict` at a new threshold, so you see the effect of
-`--conf` rather than reasoning about it.
-
-## Kernels, the session directory and scratch paths
-
-Inherited unchanged from `app-jupyter` (the image this one is built on), whose
-README has the reasoning:
-
-- JupyterLab sits behind the gate on a Unix socket, with its own token off and
-  without `OSP_APP_TOKEN` in its environment: only the gate holds the
-  session's secret. **File > Shut Down** ends the session with status 0.
-- Kernels run over **Unix sockets, not TCP** (`--KernelManager.transport=ipc`).
-- `JUPYTER_CONFIG_DIR`, `JUPYTER_DATA_DIR`, `JUPYTER_RUNTIME_DIR` and
-  `IPYTHONDIR` live in the session's private directory,
-  `$OSP_APP_SOCK_DIR/jupyter/…`: the runtime directory holds the kernel
-  connection files and sockets. The notebook-signing key is therefore
-  regenerated every session, so notebook *trust* does not persist.
-- **The debugger, with a caution**: `debugpy` is kept (from app-jupyter
-  `4.6.3-osp4`). Turning the debugger on starts a debug server on the node's
-  loopback, with no login, that keeps listening until the kernel restarts:
-  while it does, any process on the node can attach to that kernel. It
-  exposes only the session whose user turned it on; leave it off for work
-  you would not want read.
-- One loopback listener remains, each kernel's pipe for output from forked
-  subprocesses; it acts only on messages carrying a random per-kernel key.
-- `--ServerApp.trust_xheaders` and `--ServerApp.allow_remote_access` make it
-  work behind the Satellite proxy.
-
-The library caches (`XDG_CACHE_HOME`, `YOLO_CONFIG_DIR`, `MPLCONFIGDIR`)
-default to `/tmp` in the image, for the same read-only-filesystem reason as the
-batch app; at run time each moves to a per-session directory under `$TMPDIR`
-(`<job directory>/tmp` under the run profile), unless the job set its own:
-`app-jupyter` moves the first and last, and this image's hook
-`session.d/60-ultralytics.sh` moves `YOLO_CONFIG_DIR`.
-
-**Built by `app-jupyter`'s tools.** `install.sh` installed `apt.txt` and
-`requirements.txt` with JupyterLab, Jupyter Server and the kernel held at
-`app-jupyter`'s versions, and added the two hooks; `finish-build.sh`, the last
-`RUN` line, stripped setuid and setgid bits and checked the image, writing a
-`WARNING` for anything amiss (the debugger's is always there) without stopping
-the build. Nothing in this image starts a server from a notebook unless the user's
-code does (`torch.distributed`, for instance): the residual risk app-jupyter's
-`osp/session.d/README.md` describes.
-
-**Scratch paths.** The entrypoint does not trust an inherited `$TMPDIR`. A
-scheduler's `/scratch/$USER/job.N` is a host path Apptainer may not bind, so it
-probes `$TMPDIR`, `/tmp`, `$HOME` in turn and reports on stderr which it took.
-Do not bind a scratch parent (`--bind /scratch`) to make it work: that shows
-the container every other job directory of the account.
-
-## Pinned versions
-
-| What | Version | Where |
-|---|---|---|
-| Base image | `app-jupyter:4.6.3-osp4` (Python 3.14, JupyterLab 4.6.3, the kit's session files) | `Dockerfile` |
-| ipywidgets | `8.1.9` | `requirements.txt` |
-| Ultralytics | `8.4.131` | `requirements.txt` |
-| torch / torchvision | `2.13.0+cpu` / `0.28.0+cpu`, CPU-only | `requirements.txt` |
-| Model weights | `yolo11n.pt` | baked in at build time |
-| Apptainer | `1.5.2` | `APPTAINER_VERSION` in the workflow |
-| Actions | checkout v6, buildx v4, login v4, metadata v6, build-push v7 | the workflow |
-
-The Python pins are held in step with `app-object-detection` on purpose. Bump
-them together, or the two halves stop being comparable. JupyterLab moves only
-when the `FROM` line moves to a newer `app-jupyter`.
-
-The image is CPU-only: PyPI's default torch wheel is the CUDA build, which adds
-roughly 2 GB the `.sif` then carries to every compute node. `requirements.txt`
-takes torch from PyTorch's CPU index (`--extra-index-url`, and the `+cpu`
-versions only that index has). For a GPU image, drop those three lines for the
-plain `torch` / `torchvision` pins; the base would then also need CUDA's
-runtime, which `app-jupyter` does not have.
-
-## Build and test locally
-
-Skip GitHub and the registry for the image itself (the build pulls its base,
-`ghcr.io/onescienceplace/app-jupyter`, named in the `Dockerfile`; on Apple
-Silicon a session cannot start under emulation, see app-jupyter's README):
-
-```bash
-docker build -t app-object-detection-jupyter:dev .   # --platform linux/amd64 on Apple Silicon
-export OSP_APP_TOKEN=$(openssl rand -hex 32)
-docker run --rm --user "$(id -u):$(id -g)" \
-  -p 127.0.0.1:8888:8888 -v "$PWD:/home/ospuser" \
-  -e OSP_APP_PORT=8888 -e OSP_APP_BIND=0.0.0.0 -e OSP_APP_TOKEN \
-  app-object-detection-jupyter:dev
-
-docker save app-object-detection-jupyter:dev -o aodj.tar
-apptainer build aodj.sif docker-archive://aodj.tar
-mkdir -p tmp
-export APPTAINERENV_OSP_APP_TOKEN="$OSP_APP_TOKEN"
-apptainer run \
-  --contain --pid --ipc --cleanenv --no-mount bind-paths,cwd \
-  --pwd "$PWD" --bind "$PWD:$PWD" \
-  --env OSP_APP_PORT=8888 --env TMPDIR="$PWD/tmp" aodj.sif
-```
-
-Open `http://127.0.0.1:8888/?token=<the token>`. Locally there is no proxy in
-front, so this is plain http and the URL keeps its token — through the
-Satellite proxy the scheme is https and the entry path is otherwise identical.
-
-Two things worth checking that only the `.sif` exercises: that the notebook was
-seeded into your directory rather than opened read-only out of `/app`, and that
-`model.predict` runs without reaching the network. Both are the read-only /
-offline rules, and both pass under `docker run` regardless.
-
-### Why `--user`
-
-The image already sets `USER ospuser` (uid 1000), so a bare `docker run` does
-not write root-owned files. But uid 1000 is probably not *you*: on Linux,
-anything the container writes into a bind mount still comes out owned by 1000,
-and if the mounted directory is yours the container may not be able to write to
-it at all. `--user "$(id -u):$(id -g)"` fixes both and matches how Apptainer
-runs it — Apptainer is always the invoking user.
-
-To reclaim files a previous run left behind:
-
-```bash
-sudo chown -R "$(id -u):$(id -g)" .
-```
-
-That uid has no `/etc/passwd` entry inside the container, so `whoami` fails and
-`ls -l` shows bare numbers. Nothing actually breaks — only code calling
-`getpwuid()` notices — and Apptainer generates the entry itself, so this never
-shows up in production. If you want a name locally:
-
-```bash
-# 1. Let the entrypoint add one. /etc/passwd is group-writable in this image,
-#    so running with group 0 is enough. You become `ospuser`.
-docker run --rm --user "$(id -u):0" ...
-
-# 2. Or show the container your real identity, keeping your own gid.
-docker run --rm --user "$(id -u):$(id -g)" \
-  -v /etc/passwd:/etc/passwd:ro -v /etc/group:/etc/group:ro ...
-```
-
-Set `OSP_APP_USER` to change the name option 1 uses.
-
-`apptainer build` from a local archive needs no root and no fakeroot. Test the
-`.sif` and not just the image: read-only-filesystem bugs never show up under
-`docker run`.
-
-## Testing before a release
-
-No tests of its own (app-jupyter's `test/run.sh` covers what it inherits).
-Part B, from an `osp-ops` checkout, on the build from `main` (`latest`) and
-again on the release; no `--kernel-code`, as Ultralytics and torch start no servers. Expect
-one WARN, "the kernel offers no debugger", on app-jupyter `4.6.3-osp4` and
-later (plan D-13):
-
-```bash
-bash tools/validate.sh app --kind web \
-  --image ghcr.io/onescienceplace/app-object-detection-jupyter-sif:<tag> \
-  --by "<your name>"
-```
-
-The order, and what every repository runs: `osp-ops` `runbooks/validate-system.md`, "What to run, per repository".
+| File | What it is |
+|---|---|
+| `Dockerfile` | `FROM app-jupyter`, pinned by tag and digest; `install.sh`; this app's build steps; `finish-build.sh` last |
+| `requirements.txt` | Python packages, pinned: CPU-only torch from PyTorch's index, ipywidgets, Ultralytics |
+| `apt.txt` | system libraries OpenCV needs (`libgl1`, `libglib2.0-0`) |
+| `session.d/60-ultralytics.sh` | session hook: Ultralytics' settings folder, per session |
+| `session.d/70-tutorial.sh` | session hook: copies the tutorial into the working directory and opens JupyterLab on it |
+| `notebooks/object_detection_tutorial.ipynb` | the tutorial; a read-only master copy, built in at `/app/notebooks/` |
+| `.github/workflows/build-and-push.yml` | builds the image and its `.sif` on every commit to `main` and every release; the same file in every `app-*` repository |
+| `docs/` | the documentation above |
