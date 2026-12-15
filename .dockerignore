@@ -1,0 +1,17 @@
+.git
+.github
+.gitignore
+README.md
+# Documentation only: never part of the image.
+docs/
+*.sif
+out/
+results/
+__pycache__/
+node_modules/
+.ipynb_checkpoints/
+# Read by nobody in the image (COPY . /tmp/osp/ takes only what install.sh and
+# this image's steps read).
+Dockerfile
+OVERVIEW.md
+.dockerignore
