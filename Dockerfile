@@ -7,7 +7,7 @@
 #
 # The base, pinned by tag and the OCI image's digest (the image's, not the
 # .sif's). A fix in app-jupyter reaches this image when this line is bumped.
-FROM ghcr.io/onescienceplace/app-jupyter:4.6.3-osp5@sha256:a41c31c1a7e54db859afee65315eab1898f51c6eae9bd09f46f5af84bed71dd0
+FROM ghcr.io/onescienceplace/app-jupyter:4.6.3-osp6@sha256:6b9a62ae5fcaca35a1c99d4f5074f109c301fe692a37db14d8295837731cfe2a
 
 # Ultralytics' settings directory: the image's fallback, which
 # session.d/60-ultralytics.sh moves to a per-session directory at run time.

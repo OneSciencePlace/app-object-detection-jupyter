@@ -55,7 +55,9 @@ Silicon a session does not start.
   writes.
 - **Nothing is downloaded.** The model is built into the image, so the
   tutorial works on machines with no internet access.
-- **Closing the tab does not end the session.** **File > Shut Down** does.
+- **Closing the tab does not end the session.** **End session** in the box at
+  the bottom right (which shows the time left) does, as does **File > Shut
+  Down**.
 
 Everything else about the session (your own packages with `osp-venv`,
 outputs that need a re-run in a new session) is as in
